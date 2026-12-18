@@ -189,7 +189,73 @@ const SAMPLE_ITEMS: SearchResultItem[] = [
     is_dir: false,
     source: "local",
   },
+  {
+    path: "/home/user/projects/trov/README.md",
+    name: "README.md",
+    parent: "/home/user/projects/trov",
+    ext: "md",
+    size: 3_420,
+    modified: Math.floor(Date.now() / 1000) - 420,
+    is_dir: false,
+    source: "local",
+  },
+  {
+    path: "/etc/systemd/journald.conf",
+    name: "journald.conf",
+    parent: "/etc/systemd",
+    ext: "conf",
+    size: 1_284,
+    modified: Math.floor(Date.now() / 1000) - 86400 * 30,
+    is_dir: false,
+    source: "system",
+  },
+  {
+    path: "/home/user/Scripts/backup-sync.sh",
+    name: "backup-sync.sh",
+    parent: "/home/user/Scripts",
+    ext: "sh",
+    size: 2_190,
+    modified: Math.floor(Date.now() / 1000) - 86400 * 5,
+    is_dir: false,
+    source: "local",
+  },
 ];
+
+function getUrlParam(key: string): string | null {
+  if (typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get(key);
+}
+
+function filterSampleItems(query: string, scope: ScopeId): SearchResultItem[] {
+  const q = query.trim().toLowerCase();
+  return SAMPLE_ITEMS.filter((item) => {
+    if (scope === "home" && item.source === "system") return false;
+    if (scope === "system" && item.source !== "system") return false;
+    if (!q) return true;
+    if (q.includes("type:dir")) return item.is_dir;
+    return (
+      item.name.toLowerCase().includes(q) ||
+      item.path.toLowerCase().includes(q)
+    );
+  });
+}
+
+function buildSamplePreview(item: SearchResultItem): PreviewPayload {
+  return {
+    kind: item.is_dir ? "directory" : "text",
+    content: item.is_dir
+      ? null
+      : "# Linux Kernel & Filesystem Notes\n\n- inotify watches: non-recursive per directory\n- mount monitoring: /proc/self/mounts\n- block devices: /mnt/MediaDrive, /media/user\n\nTip: Use ext:md content:inotify to filter inside notes.",
+    data_url: null,
+    mime: null,
+    entries: item.is_dir ? ["src/", "src-tauri/", "packaging/", "README.md"] : null,
+    size: item.size,
+    modified: item.modified,
+    permissions: "644",
+    truncated: false,
+    message: null,
+  };
+}
 
 function extractHighlightTerms(query: string): string[] {
   return query
@@ -252,7 +318,11 @@ function getEntryIcon(item: SearchResultItem) {
 }
 
 export default function App() {
-  const [rawQuery, setRawQuery] = useState("");
+  const browserPreview = !isTauriRuntime();
+  const initialQuery = browserPreview ? (getUrlParam("q") ?? "") : "";
+  const initialSamples = browserPreview ? filterSampleItems(initialQuery, "all") : [];
+
+  const [rawQuery, setRawQuery] = useState(initialQuery);
   const [category, setCategory] = useState<CategoryId>("all");
   const [scope, setScope] = useState<ScopeId>("all");
   const [matchCase, setMatchCase] = useState(false);
@@ -261,29 +331,46 @@ export default function App() {
   const [sortDir, setSortDir] = useState<SearchRequest["sort_dir"]>("asc");
   const [limit, setLimit] = useState(PAGE_SIZE);
 
-  const [results, setResults] = useState<SearchResultItem[]>([]);
-  const [totalMatches, setTotalMatches] = useState(0);
-  const [elapsedMs, setElapsedMs] = useState(0);
+  const [results, setResults] = useState<SearchResultItem[]>(initialSamples);
+  const [totalMatches, setTotalMatches] = useState(initialSamples.length);
+  const [elapsedMs, setElapsedMs] = useState(browserPreview ? 1.2 : 0);
   const [systemNote, setSystemNote] = useState<string | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
-  const [loadingInitial, setLoadingInitial] = useState(true);
+  const [loadingInitial, setLoadingInitial] = useState(!browserPreview);
 
-  const [status, setStatus] = useState<IndexStatus>({
-    state: "scanning",
-    indexed_count: 0,
-    scan_phase: "Scanning home folder",
-    roots: ["/"],
-    home_dir: "/home",
-    watcher_active: false,
-    last_scan_ms: 0,
-    shortcut: "Ctrl+Alt+Space",
-    shortcut_bound: false,
-    error: null,
-  });
+  const [status, setStatus] = useState<IndexStatus>(() =>
+    browserPreview
+      ? {
+          state: "watching",
+          indexed_count: SAMPLE_ITEMS.length,
+          scan_phase: "Ready",
+          roots: ["/"],
+          home_dir: "/home/user",
+          watcher_active: true,
+          last_scan_ms: 14,
+          shortcut: "Ctrl+Alt+Space",
+          shortcut_bound: true,
+          error: null,
+        }
+      : {
+          state: "scanning",
+          indexed_count: 0,
+          scan_phase: "Scanning home folder",
+          roots: ["/"],
+          home_dir: "/home",
+          watcher_active: false,
+          last_scan_ms: 0,
+          shortcut: "Ctrl+Alt+Space",
+          shortcut_bound: false,
+          error: null,
+        }
+  );
 
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [showPreview, setShowPreview] = useState(true);
-  const [preview, setPreview] = useState<PreviewPayload | null>(null);
+  const [preview, setPreview] = useState<PreviewPayload | null>(() =>
+    browserPreview && initialSamples[0] ? buildSamplePreview(initialSamples[0]) : null
+  );
   const [previewLoading, setPreviewLoading] = useState(false);
   const [copiedNote, setCopiedNote] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -387,17 +474,7 @@ export default function App() {
 
   const runSearch = useCallback(async () => {
     if (!isTauriRuntime()) {
-      const q = effectiveQuery.toLowerCase();
-      const filtered = SAMPLE_ITEMS.filter((item) => {
-        if (scope === "home" && item.source === "system") return false;
-        if (scope === "system" && item.source !== "system") return false;
-        if (!q) return true;
-        if (q.includes("type:dir")) return item.is_dir;
-        return (
-          item.name.toLowerCase().includes(q) ||
-          item.path.toLowerCase().includes(q)
-        );
-      });
+      const filtered = filterSampleItems(effectiveQuery, scope);
       setResults(filtered);
       setTotalMatches(filtered.length);
       setElapsedMs(1.2);
@@ -478,20 +555,7 @@ export default function App() {
       return;
     }
     if (!isTauriRuntime()) {
-      setPreview({
-        kind: selectedItem.is_dir ? "directory" : "text",
-        content: selectedItem.is_dir
-          ? null
-          : "# Linux Kernel & Filesystem Notes\n\n- inotify watches: non-recursive per directory\n- mount monitoring: /proc/self/mounts\n- block devices: /mnt/MediaDrive, /media/user\n\nTip: Use ext:md content:inotify to filter inside notes.",
-        data_url: null,
-        mime: null,
-        entries: selectedItem.is_dir ? ["src/", "src-tauri/", "packaging/", "README.md"] : null,
-        size: selectedItem.size,
-        modified: selectedItem.modified,
-        permissions: "644",
-        truncated: false,
-        message: null,
-      });
+      setPreview(buildSamplePreview(selectedItem));
       return;
     }
 

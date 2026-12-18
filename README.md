@@ -6,7 +6,11 @@ Trov indexes your home folder first for instant startup results, scans the rest 
 
 ## Screenshots
 
-> Add 1 or 2 real screenshots of Trov (for example `docs/trov-main.png`) before announcing publicly.
+### Light mode
+![Trov main window in light mode](docs/trov-main.png)
+
+### Dark mode
+![Trov main window in dark mode](docs/trov-dark.png)
 
 ## Why Trov?
 
