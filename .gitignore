@@ -1,6 +1,27 @@
-node_modules
-dist
-src-tauri/target
-.hallmark/
-*.log
+# Dependencies and build outputs
+node_modules/
+dist/
+dist-ssr/
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Built distributable archives outside target/
+*.deb
+*.rpm
+*.AppImage
+
+# Environment and local overrides
+.env
+.env.*
+*.local
+
+# Editor, OS, and tooling files
+.vscode/
+.idea/
+*.swp
+*.swo
 .DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+.hallmark/
