@@ -1,0 +1,30 @@
+[package]
+name = "trov"
+version = "0.1.0"
+description = "Instant filesystem search for Linux"
+authors = ["Codenosys (https://codenosys.in)"]
+homepage = "https://codenosys.in"
+license = "MIT"
+edition = "2021"
+
+[lib]
+name = "trov_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-global-shortcut = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+bincode = "1"
+jwalk = "0.8"
+rayon = "1"
+notify = "6"
+regex = "1"
+tokio = { version = "1", features = ["process", "sync", "time", "rt-multi-thread"] }
+dirs = "5"
+base64 = "0.22"
+chrono = "0.4"

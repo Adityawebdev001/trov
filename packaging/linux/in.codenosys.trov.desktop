@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Trov
+GenericName=Instant File Search
+Comment=Instant desktop file search for Linux with real-time inotify indexing
+Exec=trov
+Icon=trov
+Terminal=false
+Categories=Utility;FileTools;
+Keywords=search;find;files;index;locate;everything;
+StartupNotify=true
+StartupWMClass=trov

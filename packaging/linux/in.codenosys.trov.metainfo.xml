@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>in.codenosys.trov</id>
+  <name>Trov</name>
+  <summary>Instant filesystem search for Linux</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="in.codenosys">
+    <name>Codenosys</name>
+  </developer>
+  <url type="homepage">https://codenosys.in</url>
+  <description>
+    <p>
+      Trov is a fast desktop file search tool for Linux inspired by Voidtools Everything.
+      It scans your home folder first, indexes the rest of your readable filesystem and mounted
+      drives in parallel, and keeps directories current in real time with inotify.
+    </p>
+    <ul>
+      <li>Whole-machine search across readable home, system, and mounted drive directories</li>
+      <li>Filter syntax including ext:, content:, type:, size:, dm:, path:, -exclude, and /regex/</li>
+      <li>One-click mounting and indexing for unmounted internal HDDs and external USB partitions</li>
+      <li>Built-in text, source code, image, and directory preview inspector</li>
+      <li>System tray and global toggle shortcut support</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">in.codenosys.trov.desktop</launchable>
+  <provides>
+    <binary>trov</binary>
+  </provides>
+  <categories>
+    <category>Utility</category>
+    <category>FileTools</category>
+  </categories>
+  <releases>
+    <release version="0.1.0" date="2026-12-18">
+      <description>
+        <p>Initial release with two-phase parallel indexing, live inotify watcher, mounted disk discovery, content: search, and built-in preview inspector.</p>
+      </description>
+    </release>
+  </releases>
+  <content_rating type="oars-1.1" />
+</component>
