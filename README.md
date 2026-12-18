@@ -31,17 +31,11 @@ Most users do **not** need Rust or Node.js. Download the latest package from the
 sudo apt install ./Trov_0.1.0_amd64.deb
 ```
 
-### Universal Linux (`.AppImage`)
+### Universal Linux — Fedora, Arch, openSUSE, Ubuntu (`.AppImage`)
 
 ```bash
 chmod +x Trov_*.AppImage
 ./Trov_*.AppImage
-```
-
-### Fedora / RHEL (`.rpm`)
-
-```bash
-sudo dnf install ./Trov-*.rpm
 ```
 
 ### User-local install from a built checkout (no `sudo`)

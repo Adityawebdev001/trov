@@ -8,7 +8,7 @@ labels: bug
 ## Environment
 - Distro & version (e.g. Ubuntu 24.04, Fedora 41, Arch):
 - Desktop environment & session (`echo $XDG_CURRENT_DESKTOP $XDG_SESSION_TYPE`):
-- Trov version & install method (`.deb`, `.AppImage`, `.rpm`, or from source):
+- Trov version & install method (`.deb`, `.AppImage`, or from source):
 
 ## What happened?
 A clear description of the bug.
