@@ -32,6 +32,11 @@
     <category>FileTools</category>
   </categories>
   <releases>
+    <release version="0.1.1" date="2026-12-22">
+      <description>
+        <p>Reliability and polish update: smart window focus/toggle, live global shortcut re-registration, case-insensitive query prefixes, atomic config persistence, single mount-monitor guard, and automated X11 E2E verification.</p>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-18">
       <description>
         <p>Initial release with two-phase parallel indexing, live inotify watcher, mounted disk discovery, content: search, and built-in preview inspector.</p>

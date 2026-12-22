@@ -12,7 +12,7 @@ pub struct FileEntry {
 impl FileEntry {
     pub fn from_parts(path: String, size: u64, modified: i64, is_dir: bool) -> Self {
         let name_offset = match path.rfind('/') {
-            Some(pos) if pos + 1 <= path.len() => (pos + 1) as u32,
+            Some(pos) if pos < path.len() => (pos + 1) as u32,
             _ => 0,
         };
         Self {

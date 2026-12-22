@@ -1,7 +1,7 @@
 {
   "name": "trov",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Instant filesystem search for Linux, inspired by Everything.",
   "author": "Codenosys (https://codenosys.in)",
   "homepage": "https://codenosys.in",

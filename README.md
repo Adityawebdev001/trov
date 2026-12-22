@@ -28,7 +28,7 @@ Most users do **not** need Rust or Node.js. Download the latest package from the
 ### Debian / Ubuntu / Linux Mint (`.deb`)
 
 ```bash
-sudo apt install ./Trov_0.1.0_amd64.deb
+sudo apt install ./Trov_0.1.1_amd64.deb
 ```
 
 ### Universal Linux — Fedora, Arch, openSUSE, Ubuntu (`.AppImage`)

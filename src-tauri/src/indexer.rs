@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{BufReader, BufWriter};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
@@ -86,6 +87,7 @@ pub struct AppEngine {
     pub home_dir: String,
     watcher_guard: Arc<RwLock<Option<RecommendedWatcher>>>,
     app_handle: Arc<RwLock<Option<AppHandle>>>,
+    mount_monitor_started: Arc<AtomicBool>,
     persist_cache: bool,
 }
 
@@ -102,6 +104,7 @@ impl AppEngine {
             home_dir,
             watcher_guard: Arc::new(RwLock::new(None)),
             app_handle: Arc::new(RwLock::new(None)),
+            mount_monitor_started: Arc::new(AtomicBool::new(false)),
             persist_cache: true,
         }
     }
@@ -503,9 +506,8 @@ impl AppEngine {
 
         let stdout = String::from_utf8_lossy(&output.stdout);
         let mount_path_str = stdout
-            .split(" at ")
-            .nth(1)
-            .map(|s| s.trim().trim_end_matches('.').to_string())
+            .rsplit_once(" at ")
+            .map(|(_, s)| s.trim().trim_end_matches('.').to_string())
             .filter(|s| s.starts_with('/'));
 
         let cfg = self.config.read().map(|c| c.clone()).unwrap_or_default();
@@ -539,6 +541,12 @@ impl AppEngine {
     }
 
     pub fn start_mount_monitor(&self) {
+        if self
+            .mount_monitor_started
+            .swap(true, AtomicOrdering::SeqCst)
+        {
+            return;
+        }
         use std::collections::HashSet;
         let mut known: HashSet<String> = self
             .mounted_drives()
@@ -667,7 +675,8 @@ impl AppEngine {
                 .iter()
                 .filter(|e| {
                     if system_only {
-                        return !e.path.starts_with(home_clean);
+                        let home_prefix = format!("{home_clean}/");
+                        return !e.path.starts_with(&home_prefix) && e.path != home_clean;
                     }
                     if let Some(prefix) = &scope_prefix {
                         return e.path.starts_with(prefix) || e.path == prefix.trim_end_matches('/');
@@ -1103,8 +1112,10 @@ fn save_config(cfg: &TrovConfig) -> Result<(), String> {
     if let Some(dir) = p.parent() {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
+    let tmp = p.with_extension("json.tmp");
     let json = serde_json::to_string_pretty(cfg).map_err(|e| e.to_string())?;
-    fs::write(p, json).map_err(|e| e.to_string())
+    fs::write(&tmp, json).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, &p).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -1204,5 +1215,32 @@ tmpfs /tmp tmpfs rw 0 0
         assert_eq!(drives[0].name, "Media HDD");
         assert_eq!(drives[1].path, "/media/user/BackupDrive");
         assert_eq!(drives[2].path, "/run/media/user/USB");
+    }
+
+    #[test]
+    fn system_scope_excludes_only_exact_home_dir() {
+        let mut engine = AppEngine::new();
+        engine.persist_cache = false;
+        engine.home_dir = "/home/user".to_string();
+        if let Ok(mut guard) = engine.index.write() {
+            guard.upsert(FileEntry::from_parts("/home/user/doc.txt".to_string(), 10, 100, false));
+            guard.upsert(FileEntry::from_parts("/home/user2/doc.txt".to_string(), 10, 100, false));
+            guard.upsert(FileEntry::from_parts("/etc/hosts".to_string(), 10, 100, false));
+        }
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let sys_res = rt.block_on(engine.search(SearchRequest {
+            query: "".to_string(),
+            match_case: false,
+            use_regex: false,
+            scope: "system".to_string(),
+            sort_by: "relevance".to_string(),
+            sort_dir: "asc".to_string(),
+            limit: 50,
+            offset: 0,
+        }));
+        let paths: Vec<String> = sys_res.items.into_iter().map(|i| i.path).collect();
+        assert!(!paths.contains(&"/home/user/doc.txt".to_string()));
+        assert!(paths.contains(&"/home/user2/doc.txt".to_string()));
+        assert!(paths.contains(&"/etc/hosts".to_string()));
     }
 }

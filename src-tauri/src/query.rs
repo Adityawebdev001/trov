@@ -229,7 +229,9 @@ pub fn parse_query(input: &str, match_case: bool, use_regex: bool) -> ParsedQuer
             (false, token.as_str())
         };
 
-        if let Some(ext_list) = rest.strip_prefix("ext:") {
+        let lower_rest = rest.to_ascii_lowercase();
+
+        if let Some(ext_list) = lower_rest.strip_prefix("ext:") {
             for ext in ext_list
                 .split(',')
                 .map(|s| s.trim().trim_start_matches('.').to_ascii_lowercase())
@@ -245,7 +247,7 @@ pub fn parse_query(input: &str, match_case: bool, use_regex: bool) -> ParsedQuer
             continue;
         }
 
-        if let Some(kind_val) = rest.strip_prefix("type:") {
+        if let Some(kind_val) = lower_rest.strip_prefix("type:") {
             match kind_val.to_ascii_lowercase().as_str() {
                 "dir" | "folder" | "folders" => {
                     parsed.type_filter = Some(if negated {
@@ -283,14 +285,14 @@ pub fn parse_query(input: &str, match_case: bool, use_regex: bool) -> ParsedQuer
             continue;
         }
 
-        if let Some(size_val) = rest.strip_prefix("size:") {
+        if let Some(size_val) = lower_rest.strip_prefix("size:") {
             if let Some(op) = parse_size_filter(size_val) {
                 parsed.size_filters.push(op);
             }
             continue;
         }
 
-        if let Some(dm_val) = rest.strip_prefix("dm:") {
+        if let Some(dm_val) = lower_rest.strip_prefix("dm:") {
             let (min_m, max_m) = parse_date_filter(dm_val);
             if min_m.is_some() {
                 parsed.min_modified = min_m;
@@ -301,8 +303,10 @@ pub fn parse_query(input: &str, match_case: bool, use_regex: bool) -> ParsedQuer
             continue;
         }
 
-        if let Some(content_val) = rest.strip_prefix("content:") {
+        if lower_rest.starts_with("content:") {
+            let content_val = &rest["content:".len()..];
             if !content_val.is_empty() && !negated {
+                parsed.highlight_terms.push(content_val.to_string());
                 parsed.content_needle = Some(if match_case {
                     content_val.to_string()
                 } else {
@@ -312,7 +316,8 @@ pub fn parse_query(input: &str, match_case: bool, use_regex: bool) -> ParsedQuer
             continue;
         }
 
-        if let Some(path_val) = rest.strip_prefix("path:") {
+        if lower_rest.starts_with("path:") {
+            let path_val = &rest["path:".len()..];
             if !path_val.is_empty() {
                 let needle = if match_case {
                     path_val.to_string()
@@ -565,5 +570,37 @@ mod tests {
 
         assert!(q.match_score(&match_ok).is_some());
         assert!(q.match_score(&no_match).is_none());
+    }
+
+    #[test]
+    fn parses_case_insensitive_prefixes_and_content_highlights() {
+        let q = parse_query("EXT:PDF,MD PATH:Projects TYPE:File CONTENT:TODO", false, false);
+        let ok = make_entry("/home/user/Projects/notes.md", 128, false);
+        let bad_ext = make_entry("/home/user/Projects/notes.txt", 128, false);
+        let bad_dir = make_entry("/home/user/Projects/notes.md", 0, true);
+
+        assert!(q.match_score(&ok).is_some());
+        assert!(q.match_score(&bad_ext).is_none());
+        assert!(q.match_score(&bad_dir).is_none());
+        assert_eq!(q.content_needle.as_deref(), Some("todo"));
+        assert!(q.highlight_terms.contains(&"TODO".to_string()));
+    }
+
+    #[test]
+    fn parses_size_operators_and_date_filters() {
+        let q = parse_query("size:>=1kb size:<2mb dm:today", false, false);
+        let mid = make_entry("/home/user/file.bin", 4096, false);
+        let too_small = make_entry("/home/user/tiny.bin", 512, false);
+        let too_big = make_entry("/home/user/huge.bin", 5_000_000, false);
+        let old = FileEntry::from_parts("/home/user/old.bin".to_string(), 4096, 946_684_800, false);
+
+        assert!(q.match_score(&mid).is_some());
+        assert!(q.match_score(&too_small).is_none());
+        assert!(q.match_score(&too_big).is_none());
+        assert!(q.match_score(&old).is_none());
+
+        let q7 = parse_query("dm:7d", false, false);
+        assert!(q7.match_score(&mid).is_some());
+        assert!(q7.match_score(&old).is_none());
     }
 }

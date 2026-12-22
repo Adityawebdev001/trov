@@ -668,6 +668,37 @@ export default function App() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const anyDialogOpen =
+        settingsDialogRef.current?.open ||
+        syntaxDialogRef.current?.open ||
+        tourDialogRef.current?.open;
+
+      if (e.key === "Escape") {
+        if (scopeOpen) {
+          setScopeOpen(false);
+          return;
+        }
+        if (contextMenu) {
+          setContextMenu(null);
+          return;
+        }
+        if (
+          !anyDialogOpen &&
+          rawQuery &&
+          document.activeElement === searchInputRef.current
+        ) {
+          setRawQuery("");
+          return;
+        }
+      }
+
+      if (
+        anyDialogOpen ||
+        document.activeElement?.tagName.toLowerCase() === "textarea"
+      ) {
+        return;
+      }
+
       if (
         (e.ctrlKey && e.key.toLowerCase() === "l") ||
         (e.key === "/" && document.activeElement !== searchInputRef.current)
@@ -685,29 +716,6 @@ export default function App() {
       if (e.altKey && e.key.toLowerCase() === "p") {
         e.preventDefault();
         setShowPreview((v) => !v);
-        return;
-      }
-
-      if (e.key === "Escape") {
-        if (scopeOpen) {
-          setScopeOpen(false);
-          return;
-        }
-        if (contextMenu) {
-          setContextMenu(null);
-          return;
-        }
-        if (rawQuery && document.activeElement === searchInputRef.current) {
-          setRawQuery("");
-          return;
-        }
-      }
-
-      if (
-        document.activeElement?.tagName.toLowerCase() === "textarea" ||
-        settingsDialogRef.current?.open ||
-        syntaxDialogRef.current?.open
-      ) {
         return;
       }
 

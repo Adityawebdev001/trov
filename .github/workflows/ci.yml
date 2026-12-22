@@ -38,6 +38,7 @@ jobs:
       - name: Install npm packages and build frontend
         run: |
           npm ci
+          node --experimental-strip-types --test src/utils.test.ts
           npm run build
 
       - name: Validate Linux metadata

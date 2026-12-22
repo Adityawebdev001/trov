@@ -1,6 +1,6 @@
 [package]
 name = "trov"
-version = "0.1.0"
+version = "0.1.1"
 description = "Instant filesystem search for Linux"
 authors = ["Codenosys (https://codenosys.in)"]
 homepage = "https://codenosys.in"

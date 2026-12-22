@@ -8,6 +8,9 @@ use std::time::UNIX_EPOCH;
 use crate::types::PreviewPayload;
 
 pub fn open_file(path: &str) -> Result<(), String> {
+    if !Path::new(path).exists() {
+        return Err(format!("Path does not exist: {path}"));
+    }
     Command::new("xdg-open")
         .arg(path)
         .spawn()
@@ -16,6 +19,9 @@ pub fn open_file(path: &str) -> Result<(), String> {
 }
 
 pub fn move_to_trash(path: &str) -> Result<(), String> {
+    if !Path::new(path).exists() {
+        return Err(format!("Path does not exist: {path}"));
+    }
     let status = Command::new("gio")
         .args(["trash", path])
         .status()
@@ -29,10 +35,14 @@ pub fn move_to_trash(path: &str) -> Result<(), String> {
 
 pub fn open_folder(path: &str) -> Result<(), String> {
     let target = Path::new(path);
+    if !target.exists() {
+        return Err(format!("Path does not exist: {path}"));
+    }
     let uri = format!("file://{path}");
-    let dbus_res = Command::new("dbus-send")
+    let dbus_ok = Command::new("dbus-send")
         .args([
             "--session",
+            "--print-reply",
             "--dest=org.freedesktop.FileManager1",
             "--type=method_call",
             "/org/freedesktop/FileManager1",
@@ -40,9 +50,11 @@ pub fn open_folder(path: &str) -> Result<(), String> {
             &format!("array:string:{uri}"),
             "string:",
         ])
-        .spawn();
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false);
 
-    if dbus_res.is_ok() {
+    if dbus_ok {
         return Ok(());
     }
 
@@ -83,7 +95,7 @@ pub fn open_terminal(path: &str) -> Result<(), String> {
         if which_exists(bin) {
             let mut cmd = Command::new(bin);
             if bin == "xterm" {
-                cmd.current_dir(&dir_str).args(["sh", "-c", "exec $SHELL"]);
+                cmd.current_dir(&dir_str).args(["-e", "sh", "-c", "exec \"$SHELL\""]);
             } else {
                 cmd.args(args).arg(&dir_str);
             }
@@ -279,5 +291,48 @@ pub fn read_preview(path: &str) -> PreviewPayload {
         permissions,
         truncated,
         message: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_dir(label: &str) -> std::path::PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("trov-act-{label}-{nanos}"));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn previews_text_binary_directory_and_missing_file() {
+        let dir = temp_dir("preview");
+        let txt = dir.join("hello.txt");
+        let bin = dir.join("data.bin");
+        fs::write(&txt, "line 1\nline 2").unwrap();
+        fs::write(&bin, b"\x00\x01\x02\x03binary").unwrap();
+
+        let p_txt = read_preview(&txt.to_string_lossy());
+        assert_eq!(p_txt.kind, "text");
+        assert_eq!(p_txt.content.as_deref(), Some("line 1\nline 2"));
+
+        let p_bin = read_preview(&bin.to_string_lossy());
+        assert_eq!(p_bin.kind, "binary");
+
+        let p_dir = read_preview(&dir.to_string_lossy());
+        assert_eq!(p_dir.kind, "directory");
+        assert!(p_dir.entries.unwrap().contains(&"hello.txt".to_string()));
+
+        let p_missing = read_preview(&dir.join("missing.txt").to_string_lossy());
+        assert_eq!(p_missing.kind, "error");
+
+        assert!(open_file(&dir.join("missing.txt").to_string_lossy()).is_err());
+        assert!(move_to_trash(&dir.join("missing.txt").to_string_lossy()).is_err());
+        let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -44,8 +44,26 @@ fn get_config(engine: State<'_, AppEngine>) -> TrovConfig {
 }
 
 #[tauri::command]
-fn save_config(engine: State<'_, AppEngine>, config: TrovConfig) -> Result<(), String> {
-    engine.update_config(config)
+fn save_config(
+    app: tauri::AppHandle,
+    engine: State<'_, AppEngine>,
+    config: TrovConfig,
+) -> Result<(), String> {
+    let prev_shortcut = engine
+        .config
+        .read()
+        .map(|c| c.shortcut.clone())
+        .unwrap_or_else(|_| "Ctrl+Alt+Space".to_string());
+    let next_shortcut = config.shortcut.clone();
+    engine.update_config(config)?;
+    if prev_shortcut != next_shortcut {
+        let _ = app.global_shortcut().unregister(prev_shortcut.as_str());
+        let bound = app.global_shortcut().register(next_shortcut.as_str()).is_ok();
+        if let Ok(mut b) = engine.shortcut_bound.write() {
+            *b = bound;
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -99,7 +117,9 @@ async fn mount_disk_partition(
 fn toggle_window(app: &tauri::AppHandle) {
     if let Some(win) = app.get_webview_window("main") {
         let visible = win.is_visible().unwrap_or(true);
-        if visible {
+        let minimized = win.is_minimized().unwrap_or(false);
+        let focused = win.is_focused().unwrap_or(false);
+        if visible && !minimized && focused {
             let _ = win.hide();
         } else {
             let _ = win.show();
